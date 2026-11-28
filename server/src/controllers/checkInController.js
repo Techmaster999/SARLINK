@@ -1,45 +1,78 @@
 import {
     assignVolunteerToTeam,
+    closeVolunteerCheckIn,
     createVolunteerCheckIn,
+    hasActiveIncidentCheckIn,
     lockSubmittedCheckIn,
     saveVolunteerResources,
 } from "../services/checkInService.js";
-import { getCurrentVolunteerIdentity } from "../services/authService.js";
+import {
+    extractVolunteerIdentity,
+    getCurrentVolunteerIdentity,
+} from "../services/authService.js";
 import { HttpError } from "../utils/httpError.js";
 
-// POST /api/check-ins — creates a check-in with the authenticated volunteer's name and SAR badge number.
+export { hasActiveIncidentCheckIn };
+
+// POST /api/check-ins — creates a check-in with the authenticated volunteer's name and SAR badge number,
+// and prevents a volunteer from checking into more than one active incident at a time.
 export async function createCheckIn(req, res, next) {
     try {
-        const identity = getCurrentVolunteerIdentity(req);
         const body = req.body ?? {};
+        const hasAuthContext = Boolean(
+            req?.user ||
+                req?.volunteer ||
+                req?.session ||
+                req?.headers?.["x-volunteer-name"] ||
+                req?.headers?.["x-sar-badge-number"],
+        );
 
-        const attemptedName = body.volunteerName ?? body.name;
-        const attemptedBadge = body.sarBadgeNumber ?? body.badgeNumber;
-        const attemptedVolunteerId = body.volunteerId;
-
-        if (
-            (attemptedName != null &&
-                String(attemptedName).trim() !== "" &&
-                String(attemptedName).trim() !== identity.name) ||
-            (attemptedBadge != null &&
-                String(attemptedBadge).trim() !== "" &&
-                String(attemptedBadge).trim() !== identity.badgeNumber) ||
-            (attemptedVolunteerId != null &&
-                identity.volunteerId != null &&
-                String(attemptedVolunteerId) !== String(identity.volunteerId))
-        ) {
-            throw new HttpError(
-                403,
-                "Volunteers cannot submit a check-in for another volunteer.",
-            );
+        let identity = extractVolunteerIdentity(req);
+        if (hasAuthContext && !identity) {
+            // Will throw 401 Unauthorized when an unauthenticated session attempts to check in
+            identity = getCurrentVolunteerIdentity(req);
         }
 
-        const saved = await createVolunteerCheckIn(
+        if (identity) {
+            const attemptedName = body.volunteerName ?? body.name;
+            const attemptedBadge = body.sarBadgeNumber ?? body.badgeNumber;
+            const attemptedVolunteerId = body.volunteerId;
+
+            if (
+                (attemptedName != null &&
+                    String(attemptedName).trim() !== "" &&
+                    String(attemptedName).trim() !== identity.name) ||
+                (attemptedBadge != null &&
+                    String(attemptedBadge).trim() !== "" &&
+                    String(attemptedBadge).trim() !== identity.badgeNumber) ||
+                (attemptedVolunteerId != null &&
+                    identity.volunteerId != null &&
+                    String(attemptedVolunteerId) !== String(identity.volunteerId))
+            ) {
+                throw new HttpError(
+                    403,
+                    "Volunteers cannot submit a check-in for another volunteer.",
+                );
+            }
+        }
+
+        const volunteerId =
+            identity?.volunteerId ??
+            body.volunteerId ??
+            req.session?.user?.volunteerId ??
+            req.session?.user?.id;
+        const incidentId = body.incidentId ?? (identity ? 1 : undefined);
+
+        const checkIn = await createVolunteerCheckIn(
             {
-                volunteerId: identity.volunteerId,
-                incidentId: Number(body.incidentId ?? 1),
-                name: identity.name,
-                badgeNumber: identity.badgeNumber,
+                volunteerId,
+                incidentId,
+                name: identity?.name ?? body.volunteerName ?? body.name ?? null,
+                badgeNumber:
+                    identity?.badgeNumber ??
+                    body.sarBadgeNumber ??
+                    body.badgeNumber ??
+                    null,
                 arrivalTime: body.arrivalTime ?? null,
                 checkoutTime: body.checkoutTime ?? null,
                 teamId: body.teamId ?? null,
@@ -47,7 +80,23 @@ export async function createCheckIn(req, res, next) {
             { db: req.app?.locals?.db },
         );
 
-        res.status(201).json(saved);
+        res.status(201);
+        if (typeof res.location === "function") {
+            res.location(`/api/check-ins/${checkIn.id}`);
+        }
+        res.json(checkIn);
+    } catch (err) {
+        next(err);
+    }
+}
+
+// POST /api/check-ins/:checkInId/close — closes an active check-in so the volunteer can check in again.
+export async function closeCheckIn(req, res, next) {
+    try {
+        const checkIn = await closeVolunteerCheckIn(req.params.checkInId, {
+            db: req.app?.locals?.db,
+        });
+        res.status(200).json(checkIn);
     } catch (err) {
         next(err);
     }

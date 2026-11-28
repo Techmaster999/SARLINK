@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import {
   assignCheckInTeam,
+  closeCheckIn,
   createCheckIn,
   saveCheckInResources,
   submitCheckIn,
@@ -11,8 +12,12 @@ import { validateCheckInResources } from '../middleware/validateCheckInResources
 
 const router = Router();
 
-// Create a check-in record with the logged-in volunteer's automatically attached name and SAR badge number.
+// Create a check-in record with the logged-in volunteer's automatically attached name and SAR badge number
+// (and reject with 409 if the volunteer already has an active check-in).
 router.post('/', createCheckIn);
+
+// Close an active check-in so the volunteer can check into a new incident.
+router.post('/:checkInId/close', closeCheckIn);
 
 // Save the volunteer's selected resources (replaces any saved before). Body: { "resources": ["vehicle", "radio"] }
 // TODO (auth ticket): only the volunteer who owns this check-in should be able to call this.

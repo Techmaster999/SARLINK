@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { FormProvider } from "react-hook-form";
 import ArrivalTimeField from "../../../src/components/checkin/ArrivalTimeField";
 import AvailableResourcesField from "../../../src/components/checkin/AvailableResourcesField";
+import CheckoutTimeField from "../../../src/components/checkin/CheckoutTimeField";
 import TeamSelectionField from "../../../src/components/checkin/TeamSelectionField";
 import { useCheckInForm } from "../../../src/hooks/useCheckInForm";
 import { useCurrentVolunteer } from "../../../src/hooks/useCurrentVolunteer";
@@ -58,6 +59,7 @@ export default function CheckIn({ currentVolunteer, onSubmitCheckIn }) {
   const [selectedArrival, setSelectedArrival] = useState(null);
   const [authError, setAuthError] = useState("");
   const [submittedRecord, setSubmittedRecord] = useState(null);
+  const arrivalTimeError = methods.formState.errors.arrivalTime;
   const presets = [
     { id: "15", label: "15 min" },
     { id: "30", label: "30 min" },
@@ -80,12 +82,16 @@ export default function CheckIn({ currentVolunteer, onSubmitCheckIn }) {
     hasDog,
     dogNames,
     dogDisciplines,
+    hasHardCheckoutTime,
+    checkoutTime,
     ...checkInData
   }) => {
     try {
       const payload = attachVolunteerIdentityToCheckIn(
         {
           ...checkInData,
+          hasHardCheckoutTime,
+          checkoutTime: checkoutTime || null,
           equipmentOther: (checkInData.equipmentOther || "").trim() || null,
           vehicle: hasVehicle
             ? {
@@ -115,6 +121,35 @@ export default function CheckIn({ currentVolunteer, onSubmitCheckIn }) {
     }
   };
 
+  const handleInvalidSubmit = (errors) => {
+    if (errors.arrivalTime) {
+      setCurrentStep(1);
+      setShowTimeInput(selectedArrival === "custom");
+    }
+  };
+
+  const handleNext = async () => {
+    if (currentStep === 1) {
+      const isArrivalTimeValid = await methods.trigger("arrivalTime");
+      const hasHardCheckoutChoice = methods.getValues("hasHardCheckoutTime") !== null;
+
+      if (hasHardCheckoutChoice) {
+        methods.clearErrors("hasHardCheckoutTime");
+      } else {
+        methods.setError("hasHardCheckoutTime", {
+          type: "required",
+          message: "Choose yes or no.",
+        });
+      }
+
+      if (!isArrivalTimeValid || !hasHardCheckoutChoice) return;
+    } else {
+      methods.clearErrors("hasHardCheckoutTime");
+    }
+
+    setCurrentStep((step) => step + 1);
+  };
+
   return (
     <FormProvider {...methods}>
       <main className="checkin-page">
@@ -141,14 +176,14 @@ export default function CheckIn({ currentVolunteer, onSubmitCheckIn }) {
               <p className="checkin-eyebrow">STEP {currentStep} OF 3</p>
               <h2 id="checkin-step-title">
                 {currentStep === 1
-                  ? "Arrival and check-out"
+                  ? "Arrival time"
                   : currentStep === 2
                     ? "Team assignment"
                     : "Equipment, vehicles and dogs"}
               </h2>
               <p className="checkin-description">
                 {currentStep === 1
-                  ? "When you expect to arrive and whether you have to leave by a set time."
+                  ? "When do you expect to arrive?"
                   : currentStep === 2
                     ? "Which team do you want to be assigned to?"
                     : "What you're bringing to this incident."}
@@ -201,58 +236,70 @@ export default function CheckIn({ currentVolunteer, onSubmitCheckIn }) {
               )}
             </header>
 
-            <form onSubmit={methods.handleSubmit(handleCheckInSubmit)}>
-              {currentStep === 1 ? (
-                <div className="checkin-dialog__body">
-                  <p className="checkin-question">When will you arrive?</p>
+            <form
+              onSubmit={methods.handleSubmit(handleCheckInSubmit, handleInvalidSubmit)}
+            >
+              <div className={`checkin-dialog__body${currentStep === 1 ? "" : " is-hidden"}`}>
+                <p className="checkin-question">When will you arrive?</p>
 
-                  <div className="checkin-presets">
-                    {presets.map(({ id, label }) => (
-                      <button
-                        key={id}
-                        className={`checkin-chip ${selectedArrival === id ? "is-selected" : ""}`}
-                        type="button"
-                        aria-pressed={selectedArrival === id}
-                        onClick={() => {
-                          setSelectedArrival(id);
-                          setShowTimeInput(false);
-                        }}
-                      >
-                        {label}
-                      </button>
-                    ))}
-                  </div>
-
-                  <button
-                    className={`checkin-chip ${selectedArrival === "custom" ? "is-selected" : ""}`}
-                    type="button"
-                    aria-pressed={selectedArrival === "custom"}
-                    onClick={() => {
-                      setSelectedArrival("custom");
-                      setShowTimeInput(true);
-                    }}
-                  >
-                    Pick a time
-                  </button>
-
-                  {showTimeInput && (
-                    <div className="checkin-time-field">
-                      <label htmlFor="arrivalTime">
-                        Arrival time (24-hour, e.g. 1430)
-                      </label>
-                      <ArrivalTimeField />
-                    </div>
-                  )}
+                <div className="checkin-presets">
+                  {presets.map(({ id, label }) => (
+                    <button
+                      key={id}
+                      className={`checkin-chip ${selectedArrival === id ? "is-selected" : ""}`}
+                      type="button"
+                      aria-pressed={selectedArrival === id}
+                      onClick={() => {
+                        setSelectedArrival(id);
+                        setShowTimeInput(false);
+                        methods.setValue("arrivalTime", "", {
+                          shouldDirty: true,
+                          shouldValidate: false,
+                        });
+                        methods.clearErrors("arrivalTime");
+                      }}
+                    >
+                      {label}
+                    </button>
+                  ))}
                 </div>
-              ) : currentStep === 2 ? (
+
+                <button
+                  className={`checkin-chip ${selectedArrival === "custom" ? "is-selected" : ""}`}
+                  type="button"
+                  aria-pressed={selectedArrival === "custom"}
+                  onClick={() => {
+                    setSelectedArrival("custom");
+                    setShowTimeInput(true);
+                    methods.clearErrors("arrivalTime");
+                  }}
+                >
+                  Pick a time
+                </button>
+
+                <div className="checkin-time-field" hidden={!showTimeInput}>
+                  <label htmlFor="arrivalTime">
+                    Arrival time (24-hour, e.g. 1430)
+                  </label>
+                  <ArrivalTimeField selectedArrival={selectedArrival} />
+                </div>
+                {arrivalTimeError && (
+                  <p id="arrival-time-error" className="checkin-validation-error" role="alert">
+                    {arrivalTimeError.message}
+                  </p>
+                )}
+                <CheckoutTimeField />
+              </div>
+
+              {currentStep === 2 ? (
                 <div className="checkin-dialog__body">
                   <TeamSelectionField />
                 </div>
-              ) : (
+              ) : currentStep === 3 ? (
                 <div className="checkin-dialog__body">
                   <AvailableResourcesField />
                 </div>
-              )}
+              ) : null}
 
               <footer className="checkin-dialog__footer">
                 {currentStep > 1 && (
@@ -268,7 +315,7 @@ export default function CheckIn({ currentVolunteer, onSubmitCheckIn }) {
                   <button
                     className="checkin-next"
                     type="button"
-                    onClick={() => setCurrentStep((step) => step + 1)}
+                    onClick={handleNext}
                   >
                     Next
                   </button>
