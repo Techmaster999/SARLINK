@@ -53,17 +53,41 @@ export async function findActiveCheckInByVolunteerId(volunteerId, db = pool) {
 }
 
 /**
- * Inserts a new volunteer check-in for an incident.
+ * Inserts a new volunteer check-in record for an incident (including volunteer name and SAR badge number when provided).
  */
 export async function insertVolunteerCheckIn(
-  { volunteerId, incidentId, teamId = null },
+  {
+    volunteerId,
+    incidentId,
+    teamId = null,
+    name = null,
+    badgeNumber = null,
+    arrivalTime = null,
+    checkoutTime = null,
+  },
   db = pool,
 ) {
   const { rows } = await db.query(
-    `INSERT INTO volunteer_check_ins (volunteer_id, incident_id, team_id)
-     VALUES ($1, $2, $3)
+    `INSERT INTO volunteer_check_ins (
+       volunteer_id,
+       incident_id,
+       team_id,
+       volunteer_name,
+       sar_badge_number,
+       arrival_time,
+       checkout_time
+     )
+     VALUES ($1, $2, $3, $4, $5, $6, $7)
      RETURNING *`,
-    [volunteerId, incidentId, teamId],
+    [
+      volunteerId,
+      incidentId,
+      teamId,
+      name,
+      badgeNumber,
+      arrivalTime,
+      checkoutTime,
+    ],
   );
   return rows[0] ? toCheckIn(rows[0]) : null;
 }
@@ -172,8 +196,22 @@ export async function replaceCheckInResources(checkInId, resourceTypes, db = poo
 function toCheckIn(row) {
   return {
     id: Number(row.id),
-    volunteerId: Number(row.volunteer_id),
+    volunteerId: row.volunteer_id == null ? null : Number(row.volunteer_id),
     incidentId: Number(row.incident_id),
+    name: row.volunteer_name ?? row.name ?? null,
+    volunteerName: row.volunteer_name ?? row.name ?? null,
+    badgeNumber: row.sar_badge_number ?? row.badge_number ?? null,
+    sarBadgeNumber: row.sar_badge_number ?? row.badge_number ?? null,
+    arrivalTime: row.arrival_time
+      ? row.arrival_time instanceof Date
+        ? row.arrival_time.toISOString()
+        : String(row.arrival_time)
+      : null,
+    checkoutTime: row.checkout_time
+      ? row.checkout_time instanceof Date
+        ? row.checkout_time.toISOString()
+        : String(row.checkout_time)
+      : null,
     teamId: row.team_id == null ? null : Number(row.team_id),
     checkedInAt:
       row.checked_in_at instanceof Date

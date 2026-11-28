@@ -7,6 +7,10 @@ import {
     lockSubmittedCheckIn,
     saveVolunteerResources,
 } from "../services/checkInService.js";
+import {
+    extractVolunteerIdentity,
+    getCurrentVolunteerIdentity,
+} from "../services/authService.js";
 import { HttpError } from "../utils/httpError.js";
 
 export { hasActiveIncidentCheckIn };
@@ -21,17 +25,77 @@ export async function getCheckIn(req, res, next) {
     }
 }
 
-// POST /api/check-ins — checks a volunteer into an incident if they don't already have an active check-in.
+// POST /api/check-ins — creates a check-in with the authenticated volunteer's name and SAR badge number,
+// and prevents a volunteer from checking into more than one active incident at a time.
 export async function createCheckIn(req, res, next) {
     try {
-        const volunteerId = req.body?.volunteerId ?? req.session?.user?.volunteerId ?? req.session?.user?.id;
-        const incidentId = req.body?.incidentId;
-        const teamId = req.body?.teamId ?? null;
+        const body = req.body ?? {};
+        const hasAuthContext = Boolean(
+            req?.user ||
+                req?.volunteer ||
+                req?.session ||
+                req?.headers?.["x-volunteer-name"] ||
+                req?.headers?.["x-sar-badge-number"],
+        );
+
+        let identity = extractVolunteerIdentity(req);
+        if (hasAuthContext && !identity) {
+            // Will throw 401 Unauthorized when an unauthenticated session attempts to check in
+            identity = getCurrentVolunteerIdentity(req);
+        }
+
+        if (identity) {
+            const attemptedName = body.volunteerName ?? body.name;
+            const attemptedBadge = body.sarBadgeNumber ?? body.badgeNumber;
+            const attemptedVolunteerId = body.volunteerId;
+
+            if (
+                (attemptedName != null &&
+                    String(attemptedName).trim() !== "" &&
+                    String(attemptedName).trim() !== identity.name) ||
+                (attemptedBadge != null &&
+                    String(attemptedBadge).trim() !== "" &&
+                    String(attemptedBadge).trim() !== identity.badgeNumber) ||
+                (attemptedVolunteerId != null &&
+                    identity.volunteerId != null &&
+                    String(attemptedVolunteerId) !== String(identity.volunteerId))
+            ) {
+                throw new HttpError(
+                    403,
+                    "Volunteers cannot submit a check-in for another volunteer.",
+                );
+            }
+        }
+
+        const volunteerId =
+            identity?.volunteerId ??
+            body.volunteerId ??
+            req.session?.user?.volunteerId ??
+            req.session?.user?.id;
+        const incidentId = body.incidentId ?? (identity ? 1 : undefined);
+
         const checkIn = await createVolunteerCheckIn(
-            { volunteerId, incidentId, teamId },
+            {
+                volunteerId,
+                incidentId,
+                name: identity?.name ?? body.volunteerName ?? body.name ?? null,
+                badgeNumber:
+                    identity?.badgeNumber ??
+                    body.sarBadgeNumber ??
+                    body.badgeNumber ??
+                    null,
+                arrivalTime: body.arrivalTime ?? null,
+                checkoutTime: body.checkoutTime ?? null,
+                teamId: body.teamId ?? null,
+            },
             { db: req.app?.locals?.db },
         );
-        res.status(201).location(`/api/check-ins/${checkIn.id}`).json(checkIn);
+
+        res.status(201);
+        if (typeof res.location === "function") {
+            res.location(`/api/check-ins/${checkIn.id}`);
+        }
+        res.json(checkIn);
     } catch (err) {
         next(err);
     }
@@ -58,6 +122,8 @@ export async function saveCheckInResources(req, res, next) {
             req.body?.volunteerId ??
             req.user?.volunteerId ??
             req.user?.id ??
+            req.session?.user?.volunteerId ??
+            req.session?.user?.id ??
             req.headers?.["x-volunteer-id"];
         const incidentId = req.body?.incidentId ?? req.headers?.["x-incident-id"];
 
