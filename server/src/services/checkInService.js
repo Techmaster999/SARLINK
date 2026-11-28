@@ -137,11 +137,20 @@ export async function hasActiveIncidentCheckIn(volunteerId, { db = pool } = {}) 
 }
 
 /**
- * Creates a new incident check-in for a volunteer, enforcing that the volunteer
- * cannot be checked into more than one active incident at a time.
+ * Creates a new incident check-in for a volunteer, attaching their volunteer identity
+ * (name and SAR badge number) and enforcing that the volunteer cannot be checked into
+ * more than one active incident at a time.
  */
 export async function createVolunteerCheckIn(
-    { volunteerId, incidentId, teamId = null },
+    {
+        volunteerId,
+        incidentId,
+        name = null,
+        badgeNumber = null,
+        arrivalTime = null,
+        checkoutTime = null,
+        teamId = null,
+    },
     { db = pool } = {},
 ) {
     const parsedVolunteerId = Number(volunteerId);
@@ -176,6 +185,10 @@ export async function createVolunteerCheckIn(
                 volunteerId: parsedVolunteerId,
                 incidentId: parsedIncidentId,
                 teamId,
+                name,
+                badgeNumber,
+                arrivalTime,
+                checkoutTime,
             },
             db,
         );

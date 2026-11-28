@@ -12,7 +12,8 @@ import { validateCheckInResources } from '../middleware/validateCheckInResources
 
 const router = Router();
 
-// Check a volunteer into an incident (rejects with 409 if the volunteer already has an active check-in).
+// Create a check-in record with the logged-in volunteer's automatically attached name and SAR badge number
+// (and reject with 409 if the volunteer already has an active check-in).
 router.post('/', createCheckIn);
 
 // Close an active check-in so the volunteer can check into a new incident.

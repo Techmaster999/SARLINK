@@ -1,3 +1,5 @@
+/* use check in form hook for DT-173, DT-174, DT-175, and DT-176 */
+
 import { useForm } from "react-hook-form";
 
 export function validateArrivalTime(arrivalTime) {
@@ -6,9 +8,11 @@ export function validateArrivalTime(arrivalTime) {
   return true;
 }
 
-export function useCheckInForm() {
+export function useCheckInForm(volunteer = null) {
   return useForm({
     defaultValues: {
+      volunteerName: volunteer?.name ?? "",
+      sarBadgeNumber: volunteer?.badgeNumber ?? volunteer?.sarBadgeNumber ?? "",
       arrivalTime: "", // DT-173: default value for arrival time field
       hasHardCheckoutTime: null,
       checkoutTime: "",
