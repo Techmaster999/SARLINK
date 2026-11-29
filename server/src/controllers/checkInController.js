@@ -5,6 +5,7 @@ import {
     hasActiveIncidentCheckIn,
     lockSubmittedCheckIn,
     saveVolunteerResources,
+    validateVolunteerCheckInSubmission,
 } from "../services/checkInService.js";
 import { HttpError } from "../utils/httpError.js";
 
@@ -62,6 +63,7 @@ export async function assignCheckInTeam(req, res, next) {
 // POST /api/check-ins/:checkInId/submit — locks the check-in so the volunteer can't edit it.
 export async function submitCheckIn(req, res, next) {
     try {
+        validateVolunteerCheckInSubmission(req.body);
         const checkInId = Number(req.params.checkInId);
         if (!Number.isInteger(checkInId) || checkInId <= 0) {
             throw new HttpError(400, "Check-in ID must be a positive whole number.", {

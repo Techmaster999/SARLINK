@@ -6,6 +6,18 @@ export function validateArrivalTime(arrivalTime) {
   return true;
 }
 
+export function validateCheckoutTime(checkoutTime, arrivalTime) {
+  if (!checkoutTime) return true;
+  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(checkoutTime)) {
+    return "Enter a valid check-out time.";
+  }
+  if (arrivalTime && /^([01]\d|2[0-3]):[0-5]\d$/.test(arrivalTime)
+    && checkoutTime < arrivalTime) {
+    return "Check-out time must not be earlier than arrival time.";
+  }
+  return true;
+}
+
 export function useCheckInForm() {
   return useForm({
     defaultValues: {

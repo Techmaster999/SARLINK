@@ -43,6 +43,33 @@ export function rethrowIfCheckInLocked(err) {
     throw err;
 }
 
+export function validateVolunteerCheckInSubmission({
+    arrivalTime,
+    checkoutTime,
+} = {}) {
+    if (!arrivalTime) {
+        throw new HttpError(400, "Tell us when you expect to arrive.", {
+            arrivalTime: "Tell us when you expect to arrive.",
+        });
+    }
+    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(arrivalTime)) {
+        throw new HttpError(400, "Enter a valid arrival time.", {
+            arrivalTime: "Enter a valid arrival time.",
+        });
+    }
+    if (checkoutTime && !/^([01]\d|2[0-3]):[0-5]\d$/.test(checkoutTime)) {
+        throw new HttpError(400, "Enter a valid check-out time.", {
+            checkoutTime: "Enter a valid check-out time.",
+        });
+    }
+    if (checkoutTime && checkoutTime < arrivalTime) {
+        throw new HttpError(400, "Check-out time must not be earlier than arrival time.", {
+            checkoutTime: "Check-out time must not be earlier than arrival time.",
+        });
+    }
+    return true;
+}
+
 /**
  * Saves the selected resources with the volunteer's check-in, replacing any saved before.
  * The resources are stored with the check-in's volunteer and incident. Duplicate or unknown

@@ -9,6 +9,7 @@ import {
 import { requireIst } from '../middleware/requireIst.js';
 import { validateCheckInTeam } from '../middleware/validateCheckInTeam.js';
 import { validateCheckInResources } from '../middleware/validateCheckInResources.js';
+import { requireVolunteer } from '../middleware/requireVolunteer.js';
 
 const router = Router();
 
@@ -27,6 +28,6 @@ router.put('/:checkInId/team', requireIst, validateCheckInTeam, assignCheckInTea
 
 // Volunteer submits their check-in; it is read-only afterwards.
 // TODO (auth ticket): only the volunteer who owns this check-in should be able to call this.
-router.post('/:checkInId/submit', submitCheckIn);
+router.post('/:checkInId/submit', requireVolunteer, submitCheckIn);
 
 export default router;

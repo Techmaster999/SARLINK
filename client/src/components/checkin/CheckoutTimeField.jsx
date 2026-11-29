@@ -1,9 +1,11 @@
 import { useFormContext } from "react-hook-form";
+import { validateCheckoutTime } from "../../hooks/useCheckInForm";
 
 export default function CheckoutTimeField() {
   const { clearErrors, formState: { errors }, setValue, watch, register } = useFormContext();
   const hasHardCheckoutTime = watch("hasHardCheckoutTime", null);
   const checkoutTime = watch("checkoutTime", "");
+  const arrivalTime = watch("arrivalTime", "");
 
   const handleCheckoutTimeChange = (checkoutTime) => {
     setValue("checkoutTime", checkoutTime, {
@@ -67,7 +69,9 @@ export default function CheckoutTimeField() {
             step={300}
             value={checkoutTime ?? ""}
             aria-label="Check-out time"
-            {...register("checkoutTime")}
+            {...register("checkoutTime", {
+              validate: (value) => validateCheckoutTime(value, arrivalTime),
+            })}
             onChange={(event) => handleCheckoutTimeChange(event.target.value)}
           />
         </div>
