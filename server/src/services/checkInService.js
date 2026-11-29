@@ -1,4 +1,12 @@
-import { saveCheckInTeam, markCheckInSubmitted, replaceCheckInResources } from "../models/checkIn.model.js";
+import {
+    findActiveCheckInByVolunteerId,
+    findCheckInById,
+    insertVolunteerCheckIn,
+    markCheckInClosed,
+    saveCheckInTeam,
+    markCheckInSubmitted,
+    replaceCheckInResources,
+} from "../models/checkIn.model.js";
 import { findTeamById } from "../models/team.model.js";
 import { pool } from "../config/db.js";
 import { HttpError } from "../utils/httpError.js";
@@ -8,10 +16,44 @@ const UNIQUE_VIOLATION = "23505";
 const CHECK_VIOLATION = "23514";
 const CHECK_IN_LOCKED = "SL409"; // raised by the trigger in migration 007
 
+function parsePositiveId(value, fieldName, label) {
+    if (value === undefined || value === null || value === "" || typeof value === "boolean") {
+        throw new HttpError(400, `${label} must be a positive whole number.`, {
+            [fieldName]: `${label} must be a positive whole number.`,
+        });
+    }
+    const parsed = Number(value);
+    if (!Number.isInteger(parsed) || parsed <= 0) {
+        throw new HttpError(400, `${label} must be a positive whole number.`, {
+            [fieldName]: `${label} must be a positive whole number.`,
+        });
+    }
+    return parsed;
+}
+
+/**
+ * DT-193: Retrieves a check-in record by ID so resources can be verified against
+ * and associated with the correct volunteer and incident.
+ *
+ * @param {number|string} checkInId
+ * @param {{ db?: object }} [options]
+ * @returns {Promise<object>}
+ */
+export async function getCheckInById(checkInId, { db = pool } = {}) {
+    const parsedId = parsePositiveId(checkInId, "checkInId", "Check-in ID");
+    const checkIn = await findCheckInById(parsedId, db);
+    if (!checkIn) {
+        throw new HttpError(404, "That check-in doesn't exist.", {
+            checkInId: "That check-in doesn't exist.",
+        });
+    }
+    return checkIn;
+}
+
 /**
  * Locks a check-in after the volunteer submits it. From then on the database rejects any
- * change to the volunteer's values (arrival/checkout time, incident, etc.); only the IST
- * team assignment can still change. Calling it again on a locked check-in is a no-op.
+ * change to the volunteer's submitted values; only the IST team assignment can still
+ * change. Calling it again on a locked check-in is a no-op.
  *
  * @returns {Promise<object>} the check-in, with submittedAt set and isLocked: true
  */
@@ -27,7 +69,7 @@ export async function lockSubmittedCheckIn(checkInId, { db = pool } = {}) {
 
 /**
  * Turns the database's "already submitted" error into a 409. Wrap any future volunteer
- * update (arrival/checkout time, incident, ...) with this, e.g. in a catch block.
+ * update to submitted details with this, e.g. in a catch block.
  */
 export function rethrowIfCheckInLocked(err) {
     if (err?.code === CHECK_IN_LOCKED) {
@@ -46,10 +88,38 @@ export function rethrowIfCheckInLocked(err) {
  * @returns {Promise<{ checkInId: number, volunteerId: number, incidentId: number,
  *   resources: string[] }>}
  */
-export async function saveVolunteerResources(checkInId, resources, { db = pool } = {}) {
+export async function saveVolunteerResources(
+    checkInId,
+    resources,
+    { volunteerId, incidentId, db = pool } = {}
+) {
+    const checkIn = await getCheckInById(checkInId, { db });
+
+    if (volunteerId !== undefined && volunteerId !== null) {
+        const parsedVolunteerId = parsePositiveId(volunteerId, "volunteerId", "Volunteer ID");
+        if (Number(checkIn.volunteerId) !== parsedVolunteerId) {
+            throw new HttpError(403, "Resources cannot be assigned to another volunteer's check-in.", {
+                volunteerId: "Resources cannot be assigned to another volunteer's check-in.",
+            });
+        }
+    }
+
+    if (incidentId !== undefined && incidentId !== null) {
+        const parsedIncidentId = parsePositiveId(incidentId, "incidentId", "Incident ID");
+        if (Number(checkIn.incidentId) !== parsedIncidentId) {
+            throw new HttpError(409, "That check-in belongs to a different incident.", {
+                incidentId: "That check-in belongs to a different incident.",
+            });
+        }
+    }
+
+    if (checkIn.isLocked) {
+        throw new HttpError(409, "This check-in was already submitted and can't be edited.");
+    }
+
     let saved;
     try {
-        saved = await replaceCheckInResources(checkInId, resources, db);
+        saved = await replaceCheckInResources(checkIn.id, resources, db);
     } catch (err) {
         // Backstops for callers that skip validateCheckInResources; the database enforces both.
         if (err.code === UNIQUE_VIOLATION && err.constraint === "volunteer_check_in_resources_pkey") {
@@ -110,4 +180,118 @@ export async function assignVolunteerToTeam(checkInId, teamId, { db = pool } = {
         });
     }
     return checkIn;
+}
+
+/**
+ * Checks whether the given volunteer currently has an active (unclosed) incident check-in.
+ *
+ * @param {number|string} volunteerId
+ * @returns {Promise<boolean>}
+ */
+export async function hasActiveIncidentCheckIn(volunteerId, { db = pool } = {}) {
+    const parsedId = Number(volunteerId);
+    if (!Number.isInteger(parsedId) || parsedId <= 0) {
+        throw new HttpError(400, "Volunteer ID must be a positive whole number.", {
+            volunteerId: "Volunteer ID must be a positive whole number.",
+        });
+    }
+    const existing = await findActiveCheckInByVolunteerId(parsedId, db);
+    return Boolean(existing);
+}
+
+/**
+ * Creates a new incident check-in for a volunteer, attaching their volunteer identity
+ * (name and SAR badge number) and enforcing that the volunteer cannot be checked into
+ * more than one active incident at a time.
+ */
+export async function createVolunteerCheckIn(
+    {
+        volunteerId,
+        incidentId,
+        name = null,
+        badgeNumber = null,
+        arrivalTime = null,
+        checkoutTime = null,
+        teamId = null,
+    },
+    { db = pool } = {},
+) {
+    const parsedVolunteerId = Number(volunteerId);
+    const parsedIncidentId = Number(incidentId);
+
+    if (!Number.isInteger(parsedVolunteerId) || parsedVolunteerId <= 0) {
+        throw new HttpError(400, "Volunteer ID must be a positive whole number.", {
+            volunteerId: "Volunteer ID must be a positive whole number.",
+        });
+    }
+    if (!Number.isInteger(parsedIncidentId) || parsedIncidentId <= 0) {
+        throw new HttpError(400, "Incident ID must be a positive whole number.", {
+            incidentId: "Incident ID must be a positive whole number.",
+        });
+    }
+
+    const alreadyCheckedIn = await hasActiveIncidentCheckIn(parsedVolunteerId, { db });
+    if (alreadyCheckedIn) {
+        throw new HttpError(
+            409,
+            "You are already checked into an active incident and cannot check into more than one incident at a time.",
+            {
+                volunteerId:
+                    "You are already checked into an active incident and cannot check into more than one incident at a time.",
+            },
+        );
+    }
+
+    try {
+        return await insertVolunteerCheckIn(
+            {
+                volunteerId: parsedVolunteerId,
+                incidentId: parsedIncidentId,
+                teamId,
+                name,
+                badgeNumber,
+                arrivalTime,
+                checkoutTime,
+            },
+            db,
+        );
+    } catch (err) {
+        if (
+            err.code === UNIQUE_VIOLATION &&
+            (err.constraint === "volunteer_check_ins_volunteer_key" ||
+                err.constraint === "volunteer_check_ins_active_volunteer_key")
+        ) {
+            throw new HttpError(
+                409,
+                "You are already checked into an active incident and cannot check into more than one incident at a time.",
+                {
+                    volunteerId:
+                        "You are already checked into an active incident and cannot check into more than one incident at a time.",
+                },
+            );
+        }
+        if (err.code === FOREIGN_KEY_VIOLATION) {
+            throw new HttpError(404, "That volunteer or incident doesn't exist.");
+        }
+        throw err;
+    }
+}
+
+/**
+ * Closes an existing check-in so the volunteer can check into another incident later.
+ */
+export async function closeVolunteerCheckIn(checkInId, { db = pool } = {}) {
+    const parsedId = Number(checkInId);
+    if (!Number.isInteger(parsedId) || parsedId <= 0) {
+        throw new HttpError(400, "Check-in ID must be a positive whole number.", {
+            checkInId: "Check-in ID must be a positive whole number.",
+        });
+    }
+    const closed = await markCheckInClosed(parsedId, db);
+    if (!closed) {
+        throw new HttpError(404, "That check-in doesn't exist.", {
+            checkInId: "That check-in doesn't exist.",
+        });
+    }
+    return closed;
 }

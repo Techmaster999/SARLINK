@@ -123,10 +123,80 @@
   font-weight: 600;
 }
 
+.checkin-identity-banner {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--checkin-border);
+  background: var(--checkin-surface-hover);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.checkin-identity-banner__item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.checkin-identity-banner__label {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--checkin-secondary);
+}
+
+.checkin-identity-banner__value {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--checkin-text);
+}
+
+.checkin-identity-banner__badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 5px;
+  background: var(--checkin-action);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.checkin-auth-warning,
+.checkin-auth-error {
+  margin: 10px 0 0;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #b42318;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.checkin-submitted-banner {
+  margin-top: 10px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: #effaf4;
+  border: 1px solid #a7f3d0;
+  color: #166534;
+  font-size: 12px;
+}
+
 .checkin-dialog__body {
   display: grid;
   gap: 12px;
   padding: 16px 24px 24px;
+}
+
+.checkin-dialog__body.is-hidden,
+.checkin-time-field[hidden] {
+  display: none;
 }
 
 .checkin-question,
@@ -134,6 +204,12 @@
   margin: 0;
   font-size: 14px;
   font-weight: 500;
+}
+
+.checkin-validation-error {
+  margin: 0;
+  color: #b42318;
+  font-size: 13px;
 }
 
 .checkin-presets {
@@ -195,6 +271,45 @@
 .checkin-time-field {
   display: grid;
   gap: 8px;
+}
+
+.checkin-checkout-field {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.checkin-checkout-note {
+  margin: 0;
+  color: var(--checkin-secondary);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.checkin-checkout-error {
+  margin: 0;
+  color: #b42318;
+  font-size: 14px;
+}
+
+.checkin-checkout-input {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 14px;
+  color: var(--checkin-text);
+  background: var(--checkin-surface);
+  border: 1.5px solid var(--checkin-border);
+  border-radius: 6px;
+  font: inherit;
+  font-size: 14px;
+}
+
+.checkin-checkout-input:focus-visible {
+  border-color: var(--checkin-action);
+  outline: 3px solid rgb(11 42 91 / 20%);
+  outline-offset: 2px;
 }
 
 .checkin-dialog__footer {

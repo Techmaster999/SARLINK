@@ -1,6 +1,112 @@
 import { pool } from '../config/db.js';
 
 /**
+ * Retrieves a check-in record by ID along with any saved resource types.
+ * Returns null if the check-in does not exist.
+ */
+export async function findCheckInById(checkInId, db = pool) {
+  const { rows } = await db.query(
+    `SELECT * FROM volunteer_check_ins WHERE id = $1`,
+    [checkInId],
+  );
+  if (!rows[0]) return null;
+
+  const checkIn = toCheckIn(rows[0]);
+  const resourceResult = await db.query(
+    `SELECT resource_type
+       FROM volunteer_check_in_resources
+      WHERE check_in_id = $1
+      ORDER BY resource_type`,
+    [checkInId],
+  );
+  checkIn.resources = Array.isArray(resourceResult?.rows)
+    ? resourceResult.rows.map((r) => r.resource_type)
+    : [];
+  return checkIn;
+}
+
+/**
+ * Finds an active (unclosed) check-in for the given volunteer, or null if none exists.
+ */
+export async function findActiveCheckInByVolunteerId(volunteerId, db = pool) {
+  const { rows } = await db.query(
+    `SELECT *
+       FROM volunteer_check_ins
+      WHERE volunteer_id = $1
+        AND closed_at IS NULL
+      ORDER BY checked_in_at DESC, id DESC
+      LIMIT 1`,
+    [volunteerId],
+  );
+  const row = rows[0];
+  if (!row) return null;
+  if (
+    row.closed_at != null ||
+    row.closedAt != null ||
+    row.is_closed === true ||
+    row.isClosed === true ||
+    String(row.status ?? '').toLowerCase() === 'closed'
+  ) {
+    return null;
+  }
+  return toCheckIn(row);
+}
+
+/**
+ * Inserts a new volunteer check-in record for an incident (including volunteer name and SAR badge number when provided).
+ */
+export async function insertVolunteerCheckIn(
+  {
+    volunteerId,
+    incidentId,
+    teamId = null,
+    name = null,
+    badgeNumber = null,
+    arrivalTime = null,
+    checkoutTime = null,
+  },
+  db = pool,
+) {
+  const { rows } = await db.query(
+    `INSERT INTO volunteer_check_ins (
+       volunteer_id,
+       incident_id,
+       team_id,
+       volunteer_name,
+       sar_badge_number,
+       arrival_time,
+       checkout_time
+     )
+     VALUES ($1, $2, $3, $4, $5, $6, $7)
+     RETURNING *`,
+    [
+      volunteerId,
+      incidentId,
+      teamId,
+      name,
+      badgeNumber,
+      arrivalTime,
+      checkoutTime,
+    ],
+  );
+  return rows[0] ? toCheckIn(rows[0]) : null;
+}
+
+/**
+ * Marks an existing check-in as closed so the volunteer can check into a future incident.
+ */
+export async function markCheckInClosed(checkInId, db = pool) {
+  const { rows } = await db.query(
+    `UPDATE volunteer_check_ins
+        SET closed_at = COALESCE(closed_at, now())
+      WHERE id = $1
+      RETURNING *`,
+    [checkInId],
+  );
+  return rows[0] ? toCheckIn(rows[0]) : null;
+}
+
+/**
  * Saves the team on the check-in. Returns the updated check-in, or null if the
  * check-in doesn't exist. The database rejects a team that doesn't exist or belongs
  * to a different incident (foreign key volunteer_check_ins_team_fkey).
@@ -42,7 +148,8 @@ export async function markCheckInSubmitted(checkInId, db = pool) {
  * submitted (nothing is changed), otherwise { checkInId, volunteerId, incidentId, resources }.
  */
 export async function replaceCheckInResources(checkInId, resourceTypes, db = pool) {
-  const client = await db.connect();
+  const hasConnect = typeof db?.connect === "function";
+  const client = hasConnect ? await db.connect() : db;
   try {
     await client.query("BEGIN");
 
@@ -79,7 +186,9 @@ export async function replaceCheckInResources(checkInId, resourceTypes, db = poo
     await client.query("ROLLBACK");
     throw err;
   } finally {
-    client.release();
+    if (hasConnect && typeof client?.release === "function") {
+      client.release();
+    }
   }
 }
 
@@ -87,12 +196,35 @@ export async function replaceCheckInResources(checkInId, resourceTypes, db = poo
 function toCheckIn(row) {
   return {
     id: Number(row.id),
-    volunteerId: Number(row.volunteer_id),
+    volunteerId: row.volunteer_id == null ? null : Number(row.volunteer_id),
     incidentId: Number(row.incident_id),
+    name: row.volunteer_name ?? row.name ?? null,
+    volunteerName: row.volunteer_name ?? row.name ?? null,
+    badgeNumber: row.sar_badge_number ?? row.badge_number ?? null,
+    sarBadgeNumber: row.sar_badge_number ?? row.badge_number ?? null,
+    arrivalTime: row.arrival_time
+      ? row.arrival_time instanceof Date
+        ? row.arrival_time.toISOString()
+        : String(row.arrival_time)
+      : null,
+    checkoutTime: row.checkout_time
+      ? row.checkout_time instanceof Date
+        ? row.checkout_time.toISOString()
+        : String(row.checkout_time)
+      : null,
     teamId: row.team_id == null ? null : Number(row.team_id),
-    checkedInAt: row.checked_in_at.toISOString(),
+    checkedInAt:
+      row.checked_in_at instanceof Date
+        ? row.checked_in_at.toISOString()
+        : String(row.checked_in_at ?? new Date().toISOString()),
     teamAssignedAt: row.team_assigned_at ? row.team_assigned_at.toISOString() : null,
     submittedAt: row.submitted_at ? row.submitted_at.toISOString() : null,
+    closedAt: row.closed_at
+      ? row.closed_at instanceof Date
+        ? row.closed_at.toISOString()
+        : String(row.closed_at)
+      : null,
+    isClosed: row.closed_at != null,
     isLocked: row.submitted_at != null, // the check-in page should render read-only when true
   };
 }
