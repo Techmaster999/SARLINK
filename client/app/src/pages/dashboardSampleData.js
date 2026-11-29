@@ -48,9 +48,9 @@ export const SAMPLE_COMMAND_POST = {
 };
 
 export const SAMPLE_INCOMING_VOLUNTEERS = [
-  { id: "vol-1", name: "Handler Lisa Grant", organization: "Mountain K9 Unit", role: "K9 Handler", status: "en-route", eta: "15 min", etaMinutes: 15 },
-  { id: "vol-2", name: "SAR. Marcus Greene", organization: "County SAR", role: "Ground Searcher 1", status: "en-route", eta: "25 min", etaMinutes: 25 },
-  { id: "vol-3", name: "PM. Diane Okafor", organization: "Valley EMS", role: "Paramedic / Field Medic", status: "delayed", eta: "45 min", etaMinutes: 45 },
-  { id: "vol-4", name: "Spec. Joel Whitmore", organization: "Alpine Rescue Team", role: "Technical Rope Rescue", status: "staging", eta: "", etaMinutes: 0 },
-  { id: "vol-5", name: "Tech. Amy Chen", organization: "State USAR", role: "USAR — Drone Operator", status: "en-route", eta: "35 min", etaMinutes: 35 },
+  { id: "vol-1", name: "Handler Lisa Grant", organization: "Mountain K9 Unit", role: "K9 Handler", status: "en-route", eta: "15 min", etaMinutes: 15, resources: [] },
+  { id: "vol-2", name: "SAR. Marcus Greene", organization: "County SAR", role: "Ground Searcher 1", status: "en-route", eta: "25 min", etaMinutes: 25, resources: ["radio", "gps", "four_wheel_drive"] },
+  { id: "vol-3", name: "PM. Diane Okafor", organization: "Valley EMS", role: "Paramedic / Field Medic", status: "delayed", eta: "45 min", etaMinutes: 45, resources: ["first_aid_kit", "medical_training"] },
+  { id: "vol-4", name: "Spec. Joel Whitmore", organization: "Alpine Rescue Team", role: "Technical Rope Rescue", status: "staging", eta: "", etaMinutes: 0, resources: [] },
+  { id: "vol-5", name: "Tech. Amy Chen", organization: "State USAR", role: "USAR — Drone Operator", status: "en-route", eta: "35 min", etaMinutes: 35, resources: ["drone", "gps"] },
 ];

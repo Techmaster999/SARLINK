@@ -4,6 +4,7 @@
 import { useState } from "react";
 import { useDraggable } from "@dnd-kit/core";
 import { CheckCircleIcon, ChevronIcon, ClockIcon, GripIcon, TruckIcon, UserIcon } from "./dashboardIcons";
+import VolunteerResourceList from "./VolunteerResourceList";
 
 const TEXT_SUB = "#5B6470";
 
@@ -40,6 +41,7 @@ function VolunteerRow({ vol, dragHint = false }) {
         </div>
         <div className="sar-incoming__name-wrap">
           <span className="sar-incoming__name">{vol.name}</span>
+          <VolunteerResourceList resources={vol.resources} />
           {dragHint && (
             <div className="sar-incoming__hint">Drag onto a team or the command post</div>
           )}
