@@ -10,6 +10,10 @@ import {
   attachVolunteerIdentityToCheckIn,
   getCurrentVolunteerIdentity,
 } from "../../../src/services/authService";
+import {
+  TEAM_REQUIRED_MESSAGE,
+  validateTeamAssignment,
+} from "../../../src/validation/checkInSchema";
 import "./CheckIn.css";
 
 export { getCurrentVolunteerIdentity, attachVolunteerIdentityToCheckIn };
@@ -86,6 +90,16 @@ export default function CheckIn({ currentVolunteer, onSubmitCheckIn }) {
     checkoutTime,
     ...checkInData
   }) => {
+    // DT-185: the team step's rules don't run once that step is unmounted, so
+    // guard the final values here too and send the volunteer back to pick a team.
+    if (validateTeamAssignment(checkInData.team) !== true) {
+      methods.setError("team", {
+        type: "required",
+        message: TEAM_REQUIRED_MESSAGE,
+      });
+      setCurrentStep(2);
+      return;
+    }
     try {
       const payload = attachVolunteerIdentityToCheckIn(
         {
@@ -125,6 +139,8 @@ export default function CheckIn({ currentVolunteer, onSubmitCheckIn }) {
     if (errors.arrivalTime) {
       setCurrentStep(1);
       setShowTimeInput(selectedArrival === "custom");
+    } else if (errors.team) {
+      setCurrentStep(2); // DT-185: bring the team step back so the error is visible
     }
   };
 
