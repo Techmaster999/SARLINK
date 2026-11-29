@@ -6,6 +6,27 @@ import CheckIn from "./CheckIn";
 // DT-175: pass the volunteer explicitly so the submit path skips auth lookup.
 const VOLUNTEER = { name: "Test Volunteer", badgeNumber: "SAR-1" };
 
+  afterEach(() => {
+    cleanup();
+    vi.restoreAllMocks();
+  });
+
+describe("DT-182: Check-in arrival submission validation", () => {
+  it("rejects a check-in without an arrival time", async () => {
+    render(<CheckIn currentVolunteer={VOLUNTEER} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+
+    expect(
+      await screen.findByText("Tell us when you expect to arrive."),
+    ).toBeTruthy();
+
+    expect(
+      screen.getByRole("heading", { name: "Arrival time" }),
+    ).toBeTruthy();
+  });
+});
+
 function renderWizard() {
   const onSubmitCheckIn = vi.fn();
   render(<CheckIn currentVolunteer={VOLUNTEER} onSubmitCheckIn={onSubmitCheckIn} />);
@@ -21,10 +42,6 @@ async function advanceToStep2() {
 }
 
 describe("CheckIn wizard (DT-185)", () => {
-  afterEach(() => {
-    cleanup();
-    vi.restoreAllMocks();
-  });
 
   it("blocks submit without a team and returns to the team step", async () => {
     const { onSubmitCheckIn } = renderWizard();
