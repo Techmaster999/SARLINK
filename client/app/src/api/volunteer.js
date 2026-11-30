@@ -1,55 +1,52 @@
 import { api } from "./client";
-import { DEMO_TEAMS } from "../../../src/features/incidentOptions";
+import { fetchTeams } from "./team";
 import { formatEta, getEtaStatus } from "../pages/EtaDisplay";
 
-const TEAM_BY_ID = new Map(DEMO_TEAMS.map((team) => [team.id, team]));
-
-/** Called team id ('k9-area') → { id, label, category }. Unknown ids use the id as the label. */
-export function toTeamAssignment(id) {
-  const team = TEAM_BY_ID.get(id);
-  return { id, label: team?.label ?? String(id), category: team?.category ?? null };
-}
-
 /**
- * Gets the team assignments (roles) a volunteer can check in with for the incident.
+ * Gets the team assignments available for the incident: the incident's teams
+ * (GET /api/teams?incidentId=…). Pass an option's `id` as `teamId` to submitCheckIn.
  *
  * @param {number|string} incidentId
- * @returns {Promise<Array<{ id: string, label: string, category: string|null }>>}
- * @throws {Error} With a readable `message`, plus `status` and `fieldErrors` when available.
+ * @returns {Promise<Array<{ id: number, label: string, color: string|null }>>}
+ * @throws {Error} With a readable `message`, plus `status` when available.
  */
 export async function fetchTeamAssignments(incidentId) {
   try {
-    const { data } = await api.get(
-      `/incidents/${encodeURIComponent(incidentId)}/team-assignments`,
-    );
-    return (Array.isArray(data) ? data : []).map(toTeamAssignment);
+    const teams = await fetchTeams(incidentId);
+    return teams.map((team) => ({
+      id: Number(team.id),
+      label: team.name,
+      color: team.color ?? null,
+    }));
   } catch (err) {
     throw toFriendlyError(err, "Couldn't load the team assignments.");
   }
 }
 
 /**
- * Saves a volunteer's check-in to the incident.
+ * Saves a volunteer's check-in to the selected incident through POST /api/check-ins
+ * (volunteer_check_ins). The server attaches the signed-in volunteer's name and
+ * badge number and rejects a second active check-in with 409.
  *
  * @param {number|string} incidentId
- * @param {{ name: string, role: string, eta?: string|null }} checkIn - `role` is a team assignment id.
- * @returns {Promise<{ message: string, checkIn: { id: number, incidentId: number,
- *   incidentName: string, name: string, role: string, roleLabel: string,
- *   status: string, eta: string|null, createdAt: string } }>}
- *   `message` is the confirmation to show after a successful check-in.
+ * @param {{ teamId?: number|null, arrivalTime?: string|null, checkoutTime?: string|null,
+ *   volunteerId?: number|null }} checkIn
+ * @returns {Promise<{ message: string, checkIn: object }>} `message` is the confirmation
+ *   to show after a successful check-in; `checkIn` is the saved record from the server.
  * @throws {Error} With a readable `message` starting "Couldn't check in", plus `status`
- *   and `fieldErrors` ({ role: "That team assignment isn't available…" }) when available.
+ *   and `fieldErrors` when available.
  */
-export async function submitCheckIn(incidentId, { name, role, eta = null }) {
+export async function submitCheckIn(
+  incidentId,
+  { teamId = null, arrivalTime = null, checkoutTime = null, volunteerId } = {},
+) {
+  const body = { incidentId: Number(incidentId), teamId, arrivalTime, checkoutTime };
+  if (volunteerId != null) body.volunteerId = volunteerId;
+
   try {
-    const { data } = await api.post(
-      `/incidents/${encodeURIComponent(incidentId)}/check-ins`,
-      { name, role, eta },
-    );
-    return {
-      ...data,
-      checkIn: { ...data.checkIn, roleLabel: toTeamAssignment(data.checkIn?.role).label },
-    };
+    const { data } = await api.post("/check-ins", body);
+    const who = data?.name ? `${data.name}, you're` : "You're";
+    return { message: `${who} checked in.`, checkIn: data };
   } catch (err) {
     throw toFriendlyError(err, "Couldn't check in.");
   }
@@ -57,11 +54,13 @@ export async function submitCheckIn(incidentId, { name, role, eta = null }) {
 
 /**
  * Gets the volunteers heading to the incident, in the shape the dashboard's
- * Incoming Volunteers panel expects (role = team assignment label).
+ * Incoming Volunteers panel expects. `role` shows the volunteer's team assignment
+ * from their check-in ("Unassigned" until one is saved).
  *
  * @param {number|string} incidentId
  * @returns {Promise<Array<{ id: number, name: string, organization: string, role: string,
- *   requestedTeam: object|null, status: 'en-route'|'delayed', eta: string, etaMinutes: number|null }>>}
+ *   assignedTeam: object|null, requestedTeam: object|null, resources: string[],
+ *   status: 'en-route'|'delayed', eta: string, etaMinutes: number|null }>>}
  */
 export async function fetchIncomingVolunteers(incidentId) {
   try {
@@ -75,8 +74,10 @@ export async function fetchIncomingVolunteers(incidentId) {
         id: volunteer.id,
         name: volunteer.name,
         organization: "",
-        role: volunteer.role ? toTeamAssignment(volunteer.role).label : "—",
+        role: volunteer.assignedTeam?.name ?? "Unassigned",
+        assignedTeam: volunteer.assignedTeam ?? null,
         requestedTeam: volunteer.requestedTeam ?? null,
+        resources: [],
         status: volunteer.eta && getEtaStatus(volunteer.eta, now) === "overdue" ? "delayed" : "en-route",
         eta: volunteer.eta ? formatEta(volunteer.eta, now) : "",
         etaMinutes: etaMs == null || Number.isNaN(etaMs) ? null : Math.max(0, Math.round(etaMs / 60000)),
@@ -88,7 +89,7 @@ export async function fetchIncomingVolunteers(incidentId) {
 }
 
 function toFriendlyError(err, base) {
-  // Server answered with an error status (400, 401, 404, 500…)
+  // Server answered with an error status (400, 401, 404, 409, 500…)
   if (err.response) {
     const { status, data } = err.response;
     // 5xx messages are generic server text, so just show the base message.

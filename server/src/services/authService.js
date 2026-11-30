@@ -40,3 +40,16 @@ export function getCurrentVolunteerIdentity(reqOrSession) {
     sarBadgeNumber: badgeNumber,
   };
 }
+
+/**
+ * Same as getCurrentVolunteerIdentity, but returns null instead of throwing when
+ * there's no signed-in volunteer (or the account has no name/badge number).
+ * Used by checkInController to tell "no identity" apart from "invalid session".
+ */
+export function extractVolunteerIdentity(reqOrSession) {
+  try {
+    return getCurrentVolunteerIdentity(reqOrSession);
+  } catch {
+    return null;
+  }
+}
