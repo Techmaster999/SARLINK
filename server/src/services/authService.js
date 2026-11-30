@@ -40,3 +40,41 @@ export function getCurrentVolunteerIdentity(reqOrSession) {
     sarBadgeNumber: badgeNumber,
   };
 }
+
+/**
+ * Pure, non-throwing variant of getCurrentVolunteerIdentity: returns the volunteer's
+ * identity ({ volunteerId, name, volunteerName, badgeNumber, sarBadgeNumber }) when
+ * the request carries an authenticated volunteer, or null when it doesn't.
+ */
+export function extractVolunteerIdentity(reqOrSession) {
+  const user =
+    reqOrSession?.session?.user ??
+    reqOrSession?.user ??
+    (reqOrSession &&
+    (reqOrSession.name ||
+      reqOrSession.volunteerName ||
+      reqOrSession.badgeNumber ||
+      reqOrSession.sarBadgeNumber)
+      ? reqOrSession
+      : null);
+
+  if (!user) return null;
+
+  const name = String(user.name ?? user.volunteerName ?? "").trim();
+  const fallbackBadge = user.googleId
+    ? `SAR-${String(user.googleId).slice(-4).toUpperCase()}`
+    : "";
+  const badgeNumber = String(
+    user.badgeNumber ?? user.sarBadgeNumber ?? user.badge ?? fallbackBadge
+  ).trim();
+
+  if (!name || !badgeNumber) return null;
+
+  return {
+    volunteerId: user.volunteerId ?? user.id ?? null,
+    name,
+    volunteerName: name,
+    badgeNumber,
+    sarBadgeNumber: badgeNumber,
+  };
+}

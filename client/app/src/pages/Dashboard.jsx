@@ -33,6 +33,7 @@ import {
 import { OperatingTeamCard } from "./OperatingTeamCard";
 import { CommandPostCard } from "./CommandPostCard";
 import { IncomingVolunteersBox } from "./IncomingVolunteersBox";
+import VolunteerCheckInList from "./VolunteerCheckInList";
 import {
   SAMPLE_COMMAND_POST,
   SAMPLE_INCIDENT_COMMANDER,
@@ -43,6 +44,7 @@ import { applyDrop, createBoard } from "./dashboardBoard";
 import "./Dashboard.css";
 import { onVolunteerReassigned } from "../api/realtime";
 import { reassignVolunteerToTeam } from "../api/team";
+import { fetchCheckedInVolunteers } from "../api/checkIn";
 import { EtaDisplay, formatEta, getEtaStatus, useCurrentTime } from "./EtaDisplay";
 
 export {
@@ -299,6 +301,18 @@ export default function Dashboard({
     setDashboardVolunteers(Array.isArray(volunteers) ? volunteers : []);
   }, [volunteers]);
 
+  // DT-188: checked-in volunteers by team, refetched when the incident changes.
+  const [checkedInGroups, setCheckedInGroups] = useState([]);
+  useEffect(() => {
+    let cancelled = false;
+    fetchCheckedInVolunteers(incidentId).then((groups) => {
+      if (!cancelled) setCheckedInGroups(groups);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [incidentId]);
+
   useEffect(() => {
     return onVolunteerReassigned((membership) => {
       setDashboardVolunteers((current) =>
@@ -464,6 +478,7 @@ export default function Dashboard({
             )}
 
             <IncomingVolunteersBox volunteers={board.incoming} dragEnabled={canDrag} />
+            <VolunteerCheckInList groups={checkedInGroups} />
           </div>
 
           <DragOverlay dropAnimation={null}>

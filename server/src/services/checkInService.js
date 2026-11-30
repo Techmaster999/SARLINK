@@ -6,6 +6,7 @@ import {
     saveCheckInTeam,
     markCheckInSubmitted,
     replaceCheckInResources,
+    findCheckedInVolunteersByTeam,
 } from "../models/checkIn.model.js";
 import { findTeamById } from "../models/team.model.js";
 import { pool } from "../config/db.js";
@@ -294,4 +295,36 @@ export async function closeVolunteerCheckIn(checkInId, { db = pool } = {}) {
         });
     }
     return closed;
+}
+
+/**
+ * DT-188: the volunteers actively checked in to the incident, grouped by the team
+ * each one supports, so Incident Commanders see every volunteer under exactly one
+ * team. Volunteers without a team yet land in an "Awaiting team assignment" group.
+ *
+ * @returns {Promise<Array<{ teamId: number|null, teamName: string,
+ *   volunteers: Array<{ checkInId: number, volunteerId: number, name: string,
+ *   badgeNumber: string|null, team: { id: number, name: string }|null }> }>>}
+ */
+export async function getCheckedInVolunteersByTeam(incidentId, { db = pool } = {}) {
+    const checkedIn = await findCheckedInVolunteersByTeam(incidentId, db);
+    if (checkedIn === null) {
+        throw new HttpError(404, "That incident doesn't exist.", {
+            incidentId: "That incident doesn't exist.",
+        });
+    }
+
+    const groups = new Map();
+    for (const volunteer of checkedIn) {
+        const key = volunteer.team?.id ?? "unassigned";
+        if (!groups.has(key)) {
+            groups.set(key, {
+                teamId: volunteer.team?.id ?? null,
+                teamName: volunteer.team?.name ?? "Awaiting team assignment",
+                volunteers: [],
+            });
+        }
+        groups.get(key).volunteers.push(volunteer);
+    }
+    return [...groups.values()];
 }
