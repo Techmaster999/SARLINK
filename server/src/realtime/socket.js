@@ -4,6 +4,7 @@ import { Server } from 'socket.io';
 export const EVENTS = Object.freeze({
   TEAM_CREATED: 'team:created',
   VOLUNTEER_REASSIGNED: 'volunteer:reassigned',
+  CHECK_IN_UPDATED: 'check-in:updated',
 });
 
 let io = null;

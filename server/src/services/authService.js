@@ -42,14 +42,42 @@ export function getCurrentVolunteerIdentity(reqOrSession) {
 }
 
 /**
- * Same as getCurrentVolunteerIdentity, but returns null instead of throwing when
- * there's no signed-in volunteer (or the account has no name/badge number).
- * Used by checkInController to tell "no identity" apart from "invalid session".
+ * Non-throwing variant of getCurrentVolunteerIdentity: returns the volunteer's
+ * identity ({ volunteerId, name, volunteerName, badgeNumber, sarBadgeNumber }) when
+ * the request carries an authenticated volunteer, or null when it doesn't.
+ *
+ * Implemented as a pure check (no thrown HttpError) so callers such as
+ * checkInController can tell "no identity" apart from "invalid session".
  */
 export function extractVolunteerIdentity(reqOrSession) {
-  try {
-    return getCurrentVolunteerIdentity(reqOrSession);
-  } catch {
-    return null;
-  }
+  const user =
+    reqOrSession?.session?.user ??
+    reqOrSession?.user ??
+    (reqOrSession &&
+    (reqOrSession.name ||
+      reqOrSession.volunteerName ||
+      reqOrSession.badgeNumber ||
+      reqOrSession.sarBadgeNumber)
+      ? reqOrSession
+      : null);
+
+  if (!user) return null;
+
+  const name = String(user.name ?? user.volunteerName ?? "").trim();
+  const fallbackBadge = user.googleId
+    ? `SAR-${String(user.googleId).slice(-4).toUpperCase()}`
+    : "";
+  const badgeNumber = String(
+    user.badgeNumber ?? user.sarBadgeNumber ?? user.badge ?? fallbackBadge
+  ).trim();
+
+  if (!name || !badgeNumber) return null;
+
+  return {
+    volunteerId: user.volunteerId ?? user.id ?? null,
+    name,
+    volunteerName: name,
+    badgeNumber,
+    sarBadgeNumber: badgeNumber,
+  };
 }

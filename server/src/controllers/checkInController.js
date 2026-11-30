@@ -2,6 +2,7 @@ import {
     assignVolunteerToTeam,
     closeVolunteerCheckIn,
     createVolunteerCheckIn,
+    getCheckedInVolunteersByTeam,
     getCheckInById,
     hasActiveIncidentCheckIn,
     lockSubmittedCheckIn,
@@ -163,3 +164,16 @@ export async function submitCheckIn(req, res, next) {
         next(err);
     }
 }
+
+// GET /api/incidents/:incidentId/checked-in-volunteers — DT-188: the incident's
+// checked-in volunteers grouped by team, for Incident Commanders.
+export async function listCheckedInVolunteers(req, res, next) {
+    try {
+        const { incidentId } = res.locals.incidentParams; // set by validateIncidentId
+        const groups = await getCheckedInVolunteersByTeam(incidentId, { db: req.app.locals.db });
+        res.status(200).json(groups);
+    } catch (err) {
+        next(err);
+    }
+}
+

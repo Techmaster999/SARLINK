@@ -6,9 +6,11 @@ import {
     saveCheckInTeam,
     markCheckInSubmitted,
     replaceCheckInResources,
+    findCheckedInVolunteersByTeam,
 } from "../models/checkIn.model.js";
 import { findTeamById } from "../models/team.model.js";
 import { pool } from "../config/db.js";
+import { broadcast, EVENTS } from "../realtime/socket.js";
 import { HttpError } from "../utils/httpError.js";
 
 const FOREIGN_KEY_VIOLATION = "23503";
@@ -154,7 +156,7 @@ export async function saveVolunteerResources(
  * @returns {Promise<{ id: number, volunteerId: number, incidentId: number, teamId: number,
  *   checkedInAt: string, teamAssignedAt: string }>}
  */
-export async function assignVolunteerToTeam(checkInId, teamId, { db = pool } = {}) {
+export async function assignVolunteerToTeam(checkInId, teamId, { db = pool, notify = broadcast } = {}) {
     let checkIn;
     try {
         checkIn = await saveCheckInTeam(checkInId, teamId, db);
@@ -179,6 +181,14 @@ export async function assignVolunteerToTeam(checkInId, teamId, { db = pool } = {
             checkInId: "That check-in doesn't exist.",
         });
     }
+
+    notify(EVENTS.CHECK_IN_UPDATED, {
+        incidentId: checkIn.incidentId,
+        checkInId: checkIn.id,
+        volunteerId: checkIn.volunteerId,
+        teamId: checkIn.teamId,
+        action: "assigned",
+    });
     return checkIn;
 }
 
@@ -214,7 +224,7 @@ export async function createVolunteerCheckIn(
         checkoutTime = null,
         teamId = null,
     },
-    { db = pool } = {},
+    { db = pool, notify = broadcast } = {},
 ) {
     const parsedVolunteerId = Number(volunteerId);
     const parsedIncidentId = Number(incidentId);
@@ -242,8 +252,9 @@ export async function createVolunteerCheckIn(
         );
     }
 
+    let checkIn;
     try {
-        return await insertVolunteerCheckIn(
+        checkIn = await insertVolunteerCheckIn(
             {
                 volunteerId: parsedVolunteerId,
                 incidentId: parsedIncidentId,
@@ -275,12 +286,21 @@ export async function createVolunteerCheckIn(
         }
         throw err;
     }
+
+    notify(EVENTS.CHECK_IN_UPDATED, {
+        incidentId: checkIn.incidentId,
+        checkInId: checkIn.id,
+        volunteerId: checkIn.volunteerId,
+        teamId: checkIn.teamId,
+        action: "created",
+    });
+    return checkIn;
 }
 
 /**
  * Closes an existing check-in so the volunteer can check into another incident later.
  */
-export async function closeVolunteerCheckIn(checkInId, { db = pool } = {}) {
+export async function closeVolunteerCheckIn(checkInId, { db = pool, notify = broadcast } = {}) {
     const parsedId = Number(checkInId);
     if (!Number.isInteger(parsedId) || parsedId <= 0) {
         throw new HttpError(400, "Check-in ID must be a positive whole number.", {
@@ -293,5 +313,44 @@ export async function closeVolunteerCheckIn(checkInId, { db = pool } = {}) {
             checkInId: "That check-in doesn't exist.",
         });
     }
+    notify(EVENTS.CHECK_IN_UPDATED, {
+        incidentId: closed.incidentId,
+        checkInId: closed.id,
+        volunteerId: closed.volunteerId,
+        teamId: closed.teamId,
+        action: "closed",
+    });
     return closed;
+}
+
+/**
+ * DT-188: the volunteers actively checked in to the incident, grouped by the team
+ * each one supports, so Incident Commanders see every volunteer under exactly one
+ * team. Volunteers without a team yet land in an "Awaiting team assignment" group.
+ *
+ * @returns {Promise<Array<{ teamId: number|null, teamName: string,
+ *   volunteers: Array<{ checkInId: number, volunteerId: number, name: string,
+ *   badgeNumber: string|null, team: { id: number, name: string }|null }> }>>}
+ */
+export async function getCheckedInVolunteersByTeam(incidentId, { db = pool } = {}) {
+    const checkedIn = await findCheckedInVolunteersByTeam(incidentId, db);
+    if (checkedIn === null) {
+        throw new HttpError(404, "That incident doesn't exist.", {
+            incidentId: "That incident doesn't exist.",
+        });
+    }
+
+    const groups = new Map();
+    for (const volunteer of checkedIn) {
+        const key = volunteer.team?.id ?? "unassigned";
+        if (!groups.has(key)) {
+            groups.set(key, {
+                teamId: volunteer.team?.id ?? null,
+                teamName: volunteer.team?.name ?? "Awaiting team assignment",
+                volunteers: [],
+            });
+        }
+        groups.get(key).volunteers.push(volunteer);
+    }
+    return [...groups.values()];
 }
