@@ -14,7 +14,9 @@ export default defineConfig({
     // beforeAll), so they must run one file at a time.
     fileParallelism: false,
     env: {
-      DATABASE_URL: "postgres://myuser:mypassword@127.0.0.1:5432/sarlink_test",
+      DATABASE_URL:
+        process.env.DATABASE_URL ??
+        "postgres://myuser:mypassword@127.0.0.1:5432/sarlink_test",
     },
     hookTimeout: 30000,
     testTimeout: 20000,

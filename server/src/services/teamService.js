@@ -82,6 +82,19 @@ export async function reassignVolunteerToTeam(volunteerId, newTeamId, { db, noti
         await client.query("BEGIN");
         membership = await upsertTeamMembership(volunteerId, newTeamId, client);
         const volunteerStatus = await updateVolunteerStatus(volunteerId, newTeamId, { db: client });
+        // Keep the checked-in list in sync with the operational roster. The
+        // composite foreign key means we only match a team from the same incident,
+        // and migration 007 still allows team changes after a check-in is submitted.
+        await client.query(
+            `UPDATE volunteer_check_ins AS check_in
+                SET team_id = $2, team_assigned_at = now()
+               FROM teams AS team
+              WHERE check_in.volunteer_id = $1
+                AND check_in.closed_at IS NULL
+                AND team.id = $2
+                AND check_in.incident_id = team.incident_id`,
+            [volunteerId, newTeamId],
+        );
         await client.query("COMMIT");
         membership = { ...membership, status: volunteerStatus.status };
     } catch (err) {

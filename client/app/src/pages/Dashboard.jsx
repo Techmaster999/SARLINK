@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   DndContext,
   DragOverlay,
@@ -42,9 +42,12 @@ import {
 } from "./dashboardSampleData";
 import { applyDrop, createBoard } from "./dashboardBoard";
 import "./Dashboard.css";
-import { onVolunteerReassigned } from "../api/realtime";
+import { onCheckInUpdated, onVolunteerReassigned } from "../api/realtime";
 import { reassignVolunteerToTeam } from "../api/team";
-import { fetchCheckedInVolunteers } from "../api/checkIn";
+import {
+  CHECKED_IN_ERROR_KINDS,
+  fetchCheckedInVolunteers,
+} from "../api/checkIn";
 import { EtaDisplay, formatEta, getEtaStatus, useCurrentTime } from "./EtaDisplay";
 
 export {
@@ -301,20 +304,66 @@ export default function Dashboard({
     setDashboardVolunteers(Array.isArray(volunteers) ? volunteers : []);
   }, [volunteers]);
 
-  // DT-188: checked-in volunteers by team, refetched when the incident changes.
-  const [checkedInGroups, setCheckedInGroups] = useState([]);
-  useEffect(() => {
-    let cancelled = false;
-    fetchCheckedInVolunteers(incidentId).then((groups) => {
-      if (!cancelled) setCheckedInGroups(groups);
-    });
-    return () => {
-      cancelled = true;
-    };
+  // DT-188: checked-in volunteers by team. The groups are refetched when the
+  // incident changes and again after every live check-in/reassignment event.
+  const [checkedIn, setCheckedIn] = useState({
+    groups: [],
+    status: "loading",
+    error: null,
+  });
+  const checkedInRequest = useRef(0);
+
+  const loadCheckedInGroups = useCallback(async () => {
+    const requestId = checkedInRequest.current + 1;
+    checkedInRequest.current = requestId;
+
+    setCheckedIn((current) => ({
+      ...current,
+      status: current.groups.length > 0 ? current.status : "loading",
+      error: null,
+    }));
+
+    try {
+      const groups = await fetchCheckedInVolunteers(incidentId);
+      if (checkedInRequest.current !== requestId) return;
+      setCheckedIn({ groups, status: "ready", error: null });
+    } catch (error) {
+      if (checkedInRequest.current !== requestId) return;
+      if (error?.kind === CHECKED_IN_ERROR_KINDS.UNAUTHORIZED) {
+        setCheckedIn({ groups: [], status: "unauthorized", error: null });
+        return;
+      }
+      setCheckedIn((current) => ({
+        groups: current.groups,
+        status: "error",
+        error:
+          error?.message || "Couldn't load checked-in volunteers.",
+      }));
+    }
   }, [incidentId]);
 
   useEffect(() => {
-    return onVolunteerReassigned((membership) => {
+    loadCheckedInGroups();
+    return () => {
+      // Invalidate any request still in flight for the previous incident.
+      checkedInRequest.current += 1;
+    };
+  }, [loadCheckedInGroups]);
+
+  useEffect(() => {
+    const refreshCheckedIn = (event) => {
+      // Reassignment payloads carry incidentId; check-in payloads do too. If a
+      // payload omits it, refresh rather than risk showing stale data.
+      if (
+        !event ||
+        event.incidentId == null ||
+        String(event.incidentId) === String(incidentId)
+      ) {
+        loadCheckedInGroups();
+      }
+    };
+
+    const stopReassigned = onVolunteerReassigned((membership) => {
       setDashboardVolunteers((current) =>
         current.map((volunteer) =>
           String(volunteer.id) === String(membership.volunteerId)
@@ -364,8 +413,18 @@ export default function Dashboard({
                 };
         return { ...current, teams: nextTeams, commandPost: nextCommandPost };
       });
+      refreshCheckedIn(membership);
     });
-  }, []);
+
+    const stopCheckInUpdated = onCheckInUpdated((event) =>
+      refreshCheckedIn(event),
+    );
+
+    return () => {
+      stopReassigned?.();
+      stopCheckInUpdated?.();
+    };
+  }, [incidentId, loadCheckedInGroups]);
 
   const closeCreateTeamModal = useCallback(() => {
     closeModalHelper(setIsOpen);
@@ -478,7 +537,12 @@ export default function Dashboard({
             )}
 
             <IncomingVolunteersBox volunteers={board.incoming} dragEnabled={canDrag} />
-            <VolunteerCheckInList groups={checkedInGroups} />
+            <VolunteerCheckInList
+              groups={checkedIn.groups}
+              status={checkedIn.status}
+              error={checkedIn.error}
+              onRetry={loadCheckedInGroups}
+            />
           </div>
 
           <DragOverlay dropAnimation={null}>

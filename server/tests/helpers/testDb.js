@@ -4,14 +4,35 @@ import path from "node:path";
 import pg from "pg";
 
 // Disposable test database for the check-in API tests. Never touches the dev
-// database (perndb) that docker-compose runs.
-export const TEST_DB_URL = "postgres://myuser:mypassword@127.0.0.1:5432/sarlink_test";
-const ADMIN_URL = "postgres://myuser:mypassword@127.0.0.1:5432/postgres";
+// database (perndb) that docker-compose runs. Override TEST_DATABASE_URL in CI
+// or when Postgres is reachable through a container hostname (e.g. in Docker).
+const DEFAULT_TEST_DB_URL =
+  "postgres://myuser:mypassword@127.0.0.1:5432/sarlink_test";
+
+export const TEST_DB_URL = process.env.TEST_DATABASE_URL ?? DEFAULT_TEST_DB_URL;
+
+function databaseUrlFor(connectionString, databaseName) {
+  const url = new URL(connectionString);
+  url.pathname = `/${databaseName}`;
+  return url.toString();
+}
+
+function databaseNameOf(connectionString) {
+  const name = decodeURIComponent(
+    new URL(connectionString).pathname.replace(/^\/+/, ""),
+  );
+  return name || "sarlink_test";
+}
+
+const ADMIN_URL =
+  process.env.TEST_ADMIN_DATABASE_URL ??
+  databaseUrlFor(TEST_DB_URL, "postgres");
 
 export async function ensureTestDatabase() {
   const admin = new pg.Pool({ connectionString: ADMIN_URL });
+  const databaseName = databaseNameOf(TEST_DB_URL);
   try {
-    await admin.query("CREATE DATABASE sarlink_test");
+    await admin.query(`CREATE DATABASE "${databaseName.replace(/"/g, '""')}"`);
   } catch (err) {
     if (err.code !== "42P04") throw err; // 42P04: database already exists
   } finally {

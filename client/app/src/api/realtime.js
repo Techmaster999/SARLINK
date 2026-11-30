@@ -4,6 +4,7 @@ import { io } from "socket.io-client";
 export const EVENTS = Object.freeze({
   TEAM_CREATED: "team:created",
   VOLUNTEER_REASSIGNED: "volunteer:reassigned",
+  CHECK_IN_UPDATED: "check-in:updated",
 });
 
 let socket = null;
@@ -61,6 +62,19 @@ export function emitTeamCreated(team) {
       // Ignore BroadcastChannel errors in unsupported environments
     }
   }
+}
+
+/**
+ * Calls `handler` whenever a volunteer checks in, is moved between teams, or
+ * checks out, so live dashboards can refresh their checked-in list.
+ * Payload: { incidentId, checkInId, volunteerId, teamId, action }.
+ *
+ * @returns {() => void} Call it to stop listening (e.g. in a React effect cleanup).
+ */
+export function onCheckInUpdated(handler) {
+  const s = getSocket();
+  s.on(EVENTS.CHECK_IN_UPDATED, handler);
+  return () => s.off(EVENTS.CHECK_IN_UPDATED, handler);
 }
 
 /**

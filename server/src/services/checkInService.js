@@ -10,6 +10,7 @@ import {
 } from "../models/checkIn.model.js";
 import { findTeamById } from "../models/team.model.js";
 import { pool } from "../config/db.js";
+import { broadcast, EVENTS } from "../realtime/socket.js";
 import { HttpError } from "../utils/httpError.js";
 
 const FOREIGN_KEY_VIOLATION = "23503";
@@ -155,7 +156,7 @@ export async function saveVolunteerResources(
  * @returns {Promise<{ id: number, volunteerId: number, incidentId: number, teamId: number,
  *   checkedInAt: string, teamAssignedAt: string }>}
  */
-export async function assignVolunteerToTeam(checkInId, teamId, { db = pool } = {}) {
+export async function assignVolunteerToTeam(checkInId, teamId, { db = pool, notify = broadcast } = {}) {
     let checkIn;
     try {
         checkIn = await saveCheckInTeam(checkInId, teamId, db);
@@ -180,6 +181,14 @@ export async function assignVolunteerToTeam(checkInId, teamId, { db = pool } = {
             checkInId: "That check-in doesn't exist.",
         });
     }
+
+    notify(EVENTS.CHECK_IN_UPDATED, {
+        incidentId: checkIn.incidentId,
+        checkInId: checkIn.id,
+        volunteerId: checkIn.volunteerId,
+        teamId: checkIn.teamId,
+        action: "assigned",
+    });
     return checkIn;
 }
 
@@ -215,7 +224,7 @@ export async function createVolunteerCheckIn(
         checkoutTime = null,
         teamId = null,
     },
-    { db = pool } = {},
+    { db = pool, notify = broadcast } = {},
 ) {
     const parsedVolunteerId = Number(volunteerId);
     const parsedIncidentId = Number(incidentId);
@@ -243,8 +252,9 @@ export async function createVolunteerCheckIn(
         );
     }
 
+    let checkIn;
     try {
-        return await insertVolunteerCheckIn(
+        checkIn = await insertVolunteerCheckIn(
             {
                 volunteerId: parsedVolunteerId,
                 incidentId: parsedIncidentId,
@@ -276,12 +286,21 @@ export async function createVolunteerCheckIn(
         }
         throw err;
     }
+
+    notify(EVENTS.CHECK_IN_UPDATED, {
+        incidentId: checkIn.incidentId,
+        checkInId: checkIn.id,
+        volunteerId: checkIn.volunteerId,
+        teamId: checkIn.teamId,
+        action: "created",
+    });
+    return checkIn;
 }
 
 /**
  * Closes an existing check-in so the volunteer can check into another incident later.
  */
-export async function closeVolunteerCheckIn(checkInId, { db = pool } = {}) {
+export async function closeVolunteerCheckIn(checkInId, { db = pool, notify = broadcast } = {}) {
     const parsedId = Number(checkInId);
     if (!Number.isInteger(parsedId) || parsedId <= 0) {
         throw new HttpError(400, "Check-in ID must be a positive whole number.", {
@@ -294,6 +313,13 @@ export async function closeVolunteerCheckIn(checkInId, { db = pool } = {}) {
             checkInId: "That check-in doesn't exist.",
         });
     }
+    notify(EVENTS.CHECK_IN_UPDATED, {
+        incidentId: closed.incidentId,
+        checkInId: closed.id,
+        volunteerId: closed.volunteerId,
+        teamId: closed.teamId,
+        action: "closed",
+    });
     return closed;
 }
 
