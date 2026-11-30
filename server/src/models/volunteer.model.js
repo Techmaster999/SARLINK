@@ -16,7 +16,9 @@ export async function findIncomingVolunteers(incidentId, db = pool) {
             v.name,
             v.eta,
             t.id     AS team_id,
-            t.name   AS team_name
+            t.name   AS team_name,
+            ateam.id    AS assigned_team_id,
+            ateam.name  AS assigned_team_name
        FROM incidents i
        LEFT JOIN volunteers v
               ON v.incident_id = i.id
@@ -27,6 +29,14 @@ export async function findIncomingVolunteers(incidentId, db = pool) {
        LEFT JOIN teams t
               ON t.id = v.requested_team_id
              AND t.incident_id = i.id
+       -- Team saved on the volunteer's active check-in for this incident (at most one,
+       -- see volunteer_check_ins_active_volunteer_key).
+       LEFT JOIN volunteer_check_ins ci
+              ON ci.volunteer_id = v.id
+             AND ci.incident_id = i.id
+             AND ci.closed_at IS NULL
+       LEFT JOIN teams ateam
+              ON ateam.id = ci.team_id
       WHERE i.id = $1
       ORDER BY v.eta ASC NULLS LAST, v.name ASC, v.id ASC`,
     [incidentId],
@@ -54,6 +64,11 @@ function toIncomingVolunteer(row) {
     name: row.name,
     // No requested team → null instead of an error.
     requestedTeam: row.team_id == null ? null : { id: Number(row.team_id), name: row.team_name },
+    // Team assignment from the volunteer's check-in → null until one is saved.
+    assignedTeam:
+      row.assigned_team_id == null
+        ? null
+        : { id: Number(row.assigned_team_id), name: row.assigned_team_name },
     eta: row.eta ? row.eta.toISOString() : null,
   };
 }

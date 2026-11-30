@@ -42,9 +42,12 @@ export function getCurrentVolunteerIdentity(reqOrSession) {
 }
 
 /**
- * Pure, non-throwing variant of getCurrentVolunteerIdentity: returns the volunteer's
+ * Non-throwing variant of getCurrentVolunteerIdentity: returns the volunteer's
  * identity ({ volunteerId, name, volunteerName, badgeNumber, sarBadgeNumber }) when
  * the request carries an authenticated volunteer, or null when it doesn't.
+ *
+ * Implemented as a pure check (no thrown HttpError) so callers such as
+ * checkInController can tell "no identity" apart from "invalid session".
  */
 export function extractVolunteerIdentity(reqOrSession) {
   const user =
