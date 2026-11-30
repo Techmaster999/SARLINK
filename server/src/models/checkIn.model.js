@@ -228,3 +228,53 @@ function toCheckIn(row) {
     isLocked: row.submitted_at != null, // the check-in page should render read-only when true
   };
 }
+
+/**
+ * DT-188: finds the volunteers actively checked in to the incident, with the team
+ * each one was assigned (null until an IST account assigns one). A volunteer has
+ * at most one active check-in (migration 009), so they can never appear under
+ * more than one team. Grouping happens in checkInService.getCheckedInVolunteersByTeam.
+ *
+ * Returns null if the incident doesn't exist, or an array (possibly empty) if it does.
+ */
+export async function findCheckedInVolunteersByTeam(incidentId, db = pool) {
+  // Parameterized ($1) — never build SQL by concatenating user input.
+  // Starting from the incident means one query tells us both whether the incident
+  // exists (no rows) and who is checked in (rows, possibly none).
+  const { rows } = await db.query(
+    `SELECT i.id                                AS incident_id,
+            ci.id                               AS check_in_id,
+            ci.volunteer_id                     AS volunteer_id,
+            COALESCE(ci.volunteer_name, v.name) AS name,
+            ci.sar_badge_number                 AS badge_number,
+            t.id                                AS team_id,
+            t.name                              AS team_name
+       FROM incidents i
+       LEFT JOIN volunteer_check_ins ci
+              ON ci.incident_id = i.id
+             AND ci.closed_at IS NULL
+       LEFT JOIN volunteers v
+              ON v.id = ci.volunteer_id
+             AND v.incident_id = i.id
+       LEFT JOIN teams t
+              ON t.id = ci.team_id
+             AND t.incident_id = i.id
+      WHERE i.id = $1
+      ORDER BY t.name ASC NULLS LAST, name ASC, ci.id ASC`,
+    [incidentId],
+  );
+
+  if (rows.length === 0) return null;
+  return rows.filter((row) => row.check_in_id != null).map(toCheckedInVolunteer);
+}
+
+// Database row (snake_case) → API shape (camelCase).
+function toCheckedInVolunteer(row) {
+  return {
+    checkInId: Number(row.check_in_id),
+    volunteerId: Number(row.volunteer_id),
+    name: row.name,
+    badgeNumber: row.badge_number ?? null,
+    team: row.team_id == null ? null : { id: Number(row.team_id), name: row.team_name },
+  };
+}

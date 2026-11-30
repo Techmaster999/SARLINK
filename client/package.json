@@ -2,11 +2,15 @@
   "name": "client",
   "version": "1.0.0",
   "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "dev": "nodemon -L app/src/main.js",
     "server": "nodemon -L app/src/main.js",
     "build": "vite build",
     "preview": "vite preview",
+    "test": "vitest run",
     "test:checkin": "vitest run app/src/pages/CheckIn.test.jsx src/components/checkin/ArrivalTimeField.test.jsx",
     "test:sidebar": "node src/components/Sidebar/runSidebarTests.js",
     "test:auth": "node src/auth/runTests.js"
