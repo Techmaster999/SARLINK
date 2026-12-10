@@ -25,6 +25,7 @@ pre requisites : Docker, google-workspace oauth secrets
 To run tests, run the following command
 
 ```bash
-  npm run test - example tests are currently run on the github side during merges to main
+  npm run test 
 ```
+example tests are currently run on the github side during merges to main
 
