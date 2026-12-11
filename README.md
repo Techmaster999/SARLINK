@@ -1,9 +1,7 @@
 # SARLINK
 (placeholder for now) 
 
-
-
-
+![Project SARLink Logo](images/Project SARlink - Digitizing Search and Rescue.jpg)
 
 ## Deployment
 
