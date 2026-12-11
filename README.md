@@ -1,5 +1,7 @@
 # Project SARLink
-
+<p align="center">
+  <img src="images/PROJECT SARLINK - Digitizing Search and Rescue.jpg">
+</p>
 SARLINK is a real-time Search and Rescue (SAR) operations and incident management web platform built for El Dorado County Search & Rescue (EDSAR). Its purpose is to replace fragmented spreadsheets, paper sign-in boards, and manual radio tallies with a single, centralized system for launching emergency callouts, checking in responding volunteers, tracking field resources, and deploying search teams. By giving Incident Commanders, Incident Support Teams (IST), and rescue volunteers one shared source of truth, SARLINK improves personnel accountability, speeds up resource coordination, and helps teams get into the field faster.
 
 ## Description
