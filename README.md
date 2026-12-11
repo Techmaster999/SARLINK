@@ -1,8 +1,24 @@
-# SARLINK
-(placeholder for now) 
+# Project SARLink
 
+SARLINK is a real-time Search and Rescue (SAR) operations and incident management web platform built for El Dorado County Search & Rescue (EDSAR). Its purpose is to replace fragmented spreadsheets, paper sign-in boards, and manual radio tallies with a single, centralized system for launching emergency callouts, checking in responding volunteers, tracking field resources, and deploying search teams. By giving Incident Commanders, Incident Support Teams (IST), and rescue volunteers one shared source of truth, SARLINK improves personnel accountability, speeds up resource coordination, and helps teams get into the field faster.
 
+## Description
 
+During a Search and Rescue emergency, the opening minutes of a callout require rapid coordination between command staff and incoming responders. SARLINK addresses this end-to-end operational lifecycle as a containerized full-stack web application built with PostgreSQL, Express, React, Node.js, Socket.IO, and Google OAuth 2.0 role-based authentication. Authorized coordinators initiate missions through the Switchboard, recording validated case numbers, locations, map links, primary and backup radio frequencies, mutual-aid county designations, and called specialty teams, while the Incident Hub provides a searchable command view of active and past incidents with quick-view inspection and data export. Responding personnel use a guided three-step Volunteer Check-In workflow that automatically attaches their authenticated name and SAR badge number, captures arrival ETAs and optional hard check-out times, records team preferences, and inventories specialized resources such as equipment, 4×4/ATV vehicles, and K9 units—backed by server-side rules that prevent simultaneous check-ins across multiple active incidents and lock submitted records for integrity. As volunteers check in, their status and reported resources feed into the Tactical Team Dashboard, an interactive drag-and-drop operations board synchronized in real time via Socket.IO that allows Incident Commanders and IST members to monitor incoming responders, organize operating teams, and deploy or reassign personnel between staging, the Command Post, and active field teams.
+
+## Timeline
+
+### 26 Jan - 7 Feb
+* Add sheriff account capabilities
+
+### 7 Feb - 21 Feb
+* Admin page and account functionality added.
+
+### 21 Feb - 7 Mar
+* Admin page and account functionality added.
+
+### 7 Mar - 22 Mar
+* Admin page and account functionality added.
 
 
 ## Deployment
