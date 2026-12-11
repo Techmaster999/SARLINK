@@ -45,6 +45,14 @@ To run tests, run the following command
 ```
 example tests are currently run on the github side during merges to main
 
+## Authors
+
+Pierce O’Keefe  
+Solomon Arrington  
+Daniil Esir  
+Ivan Gonzalez  
+Valentino Ochoa  
+
 
 ## License
 
