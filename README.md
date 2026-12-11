@@ -2,6 +2,7 @@
 (placeholder for now) 
 
 
+<img src="../images/Project SARLink - Digitizing Search and Rescue.jpg" alt="Project SARLink Banner">
 
 
 
