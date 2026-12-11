@@ -6,7 +6,23 @@ SARLINK is a real-time Search and Rescue (SAR) operations and incident managemen
 
 ## Description
 
-During a Search and Rescue emergency, the opening minutes of a callout require rapid coordination between command staff and incoming responders. SARLINK addresses this end-to-end operational lifecycle as a containerized full-stack web application built with PostgreSQL, Express, React, Node.js, Socket.IO, and Google OAuth 2.0 role-based authentication. Authorized coordinators initiate missions through the Switchboard, recording validated case numbers, locations, map links, primary and backup radio frequencies, mutual-aid county designations, and called specialty teams, while the Incident Hub provides a searchable command view of active and past incidents with quick-view inspection and data export. Responding personnel use a guided three-step Volunteer Check-In workflow that automatically attaches their authenticated name and SAR badge number, captures arrival ETAs and optional hard check-out times, records team preferences, and inventories specialized resources such as equipment, 4×4/ATV vehicles, and K9 units—backed by server-side rules that prevent simultaneous check-ins across multiple active incidents and lock submitted records for integrity. As volunteers check in, their status and reported resources feed into the Tactical Team Dashboard, an interactive drag-and-drop operations board synchronized in real time via Socket.IO that allows Incident Commanders and IST members to monitor incoming responders, organize operating teams, and deploy or reassign personnel between staging, the Command Post, and active field teams.
+During a Search and Rescue emergency, the opening minutes of a callout require rapid coordination between command staff and incoming responders. SARLINK addresses this end-to-end operational lifecycle as a containerized full-stack web application built with PostgreSQL, Express, React, Node.js, Socket.IO, and Google OAuth 2.0 role-based authentication. Authorized coordinators initiate missions through the Switchboard, recording validated case numbers, locations, map links, primary and backup radio frequencies, mutual-aid county designations, and called specialty teams, while the Incident Hub provides a searchable command view of active and past incidents with quick-view inspection and data export. 
+
+<p align="center">
+  <img src="images/incidenthub.png">
+</p>
+
+Responding personnel use a guided three-step Volunteer Check-In workflow that automatically attaches their authenticated name and SAR badge number, captures arrival ETAs and optional hard check-out times, records team preferences, and inventories specialized resources such as equipment, 4×4/ATV vehicles, and K9 units—backed by server-side rules that prevent simultaneous check-ins across multiple active incidents and lock submitted records for integrity. 
+
+<p align="center">
+  <img src="images/checkin.png">
+</p>
+
+As volunteers check in, their status and reported resources feed into the Tactical Team Dashboard, an interactive drag-and-drop operations board synchronized in real time via Socket.IO that allows Incident Commanders and IST members to monitor incoming responders, organize operating teams, and deploy or reassign personnel between staging, the Command Post, and active field teams.
+
+<p align="center">
+  <img src="images/dashboard.png">
+</p>
 
 ## Timeline
 
