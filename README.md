@@ -52,6 +52,7 @@ Solomon Arrington
 Daniil Esir  
 Ivan Gonzalez  
 Valentino Ochoa  
+Madison Her  
 
 
 ## License
