@@ -28,15 +28,31 @@ As volunteers check in, their status and reported resources feed into the Tactic
 
 ### 26 Jan - 7 Feb
 * Add sheriff account capabilities
+  * Sheriffs can look at incidents and current teams / equipment.
+  * Sheriffs can provide incident location, optional map URL, coordinator, personnel on duty and backup radio channel.
+  * Sheriffs can create incidents with basic details so that volunteers can have accurate information for a incident.
+  * Sheriffs can sort and look at current qualifications of volunteers on a incident.
 
 ### 7 Feb - 21 Feb
-* Admin page and account functionality added.
+* Admin page and account functionality added basic form page.
+  * Admins can view and manage all user accounts.
+  * Admins can make new accounts and give access to new team members.
+  * Admins can delete account so that former team members no longer have access to the system.
+  * Admins can view all forms
+  * Distinguish between IST, Sheriffs, and admins
 
 ### 21 Feb - 7 Mar
-* Admin page and account functionality added.
+* User account security, roles, forms page.
+  * User sessions persist securely so that do not get locked out while active repones in the field.
+  * User roles direct accounts to their proper dashboards.
+  * Search features for forms page and identify specific forms
+  * account reset
 
 ### 7 Mar - 22 Mar
-* Admin page and account functionality added.
+* Final form page additions
+  * Pull data from database and current incident and auto populate forms.
+  * Forms should be able to be exported in PDF format and have print options
+  * Open and review form in its official paper format or readable web format to verify all information
 
 
 ## Deployment
