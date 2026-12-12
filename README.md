@@ -53,6 +53,9 @@ As volunteers check in, their status and reported resources feed into the Tactic
   * Pull data from database and current incident and auto populate forms.
   * Forms should be able to be exported in PDF format and have print options
   * Open and review form in its official paper format or readable web format to verify all information
+ 
+### 22 Mar - May
+* Testing and quality assurance testing.
 
 
 ## Deployment
